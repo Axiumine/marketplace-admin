@@ -6,55 +6,48 @@ themselves, [`COVERAGE.md`](./COVERAGE.md) the thresholds.
 
 ## The hooks
 
-`.githooks/pre-push` is a blocking eight-step gate: `yarn semgrep:ci` (Semgrep SAST, rules vendored under
-`semgrep/`, pinned image, `--network none`), then trivy (dependency advisories over `yarn.lock`, HIGH and
-CRITICAL, production tree only), then the OpenSSF Scorecard floor (`.scorecard-floor`, supply-chain
-posture read from the GitHub API, ADR-054), then `yarn lint:check`, then `tsc --noEmit`, then
-`yarn test:cov` (100 on all four metrics), then `yarn test:mutation` (100), then `./qodana.sh`.
+`.githooks/pre-push` is the type check alone (`yarn typecheck`). The gates run in CI, `.github/workflows/gates.yml`:
+`yarn semgrep:ci` (Semgrep SAST, rules vendored under `semgrep/`, pinned image, `--network none`), then trivy
+(dependency advisories over `yarn.lock`, HIGH and CRITICAL, production tree only), then `yarn lint:check`,
+`yarn typecheck`, `yarn test:cov` (100 on all four metrics) and `yarn test:mutation` (100). The OpenSSF Scorecard
+floor (`.scorecard-floor`, ADR-054) is the separate `scorecard-floor` job, not a required check. Qodana runs on a
+`v*` tag.
 
 ⚠️ **Trivy is what checks dependencies; Qodana's own inspection does not.** `VulnerableLibrariesLocal` is
 an offline heuristic that queries no advisory feed and reports zero everywhere, and the class that does
 query one is bundled with the image but is in no profile. Trivy reads `yarn.lock` natively, suppresses
-devDependencies, and blocks on HIGH or CRITICAL with the CVE id and the fixed version. Bypass for a Docker
-or network outage, never for a finding: `SKIP_TRIVY=1 git push`.
+devDependencies, and blocks on HIGH or CRITICAL with the CVE id and the fixed version.
 
-`.githooks/pre-commit` repeats lint, typecheck, coverage and Qodana on top of the secret guard. Semgrep,
-trivy and mutation are push-only — all three need Docker, and push is the layer that sees the merge commit. Both hooks pass `SKIP_TESTS=1` to the scan so it reuses the `coverage/lcov.info` the step
-before it just wrote.
+`.githooks/pre-commit` runs eslint + prettier on the staged files and `yarn typecheck` on top of the main-branch
+and secret guards. Tests, coverage, mutation, semgrep, trivy and Qodana are in no hook.
 
-Semgrep and trivy are first because they are the two cheap ones — about three seconds and, with the
-vulnerability database already pulled, under one — against the minutes the rest take together. Lint leads
-the five that follow because it is the cheapest of
-them and the only one that can fail on a file the other four are perfectly happy with — the next `yarn lint` would rewrite it anyway. `.prettierrc` and
-`.prettierignore` joined `eslint.config.js` in the hooks' `RELEVANT_PATHS` at the same time, since the gate
-reads all three; before that, a commit touching only them skipped every gate there is.
+Semgrep and trivy lead the `gates` job because they are the two cheap ones — about three seconds and, with the
+vulnerability database already pulled, under one — so a rule violation or an advisory is reported before anything
+slow runs. `eslint.config.js`, `.prettierrc` and `.prettierignore` are in the pre-commit `RELEVANT_PATHS`, since
+the lint check reads all three.
 
-## Why Qodana runs in both hooks
+## Why Qodana runs at tag release only
 
-**`git merge --no-ff` never fires `pre-commit`** — git runs that hook for `git commit` only — so the merge
-commit, the only revision that reaches `origin`, is the one thing a commit-time scan never inspects. Two
-individually clean branches can merge into a tree that is not.
+Qodana runs once per release (2026-12-23): the `qodana` job of `.github/workflows/gates.yml`, on a `v*` tag, after
+`gates`, reading the `coverage/lcov.info` that job uploaded. It takes `QODANA_TOKEN` from Infisical (project
+`marketplace`, folder `/<repo name>`) with the job's OIDC token. No hook runs it. For a manual scan, put a
+`QODANA_TOKEN` in `.env` or export it, run `yarn test:cov`, then `SKIP_TESTS=1 ./qodana.sh`: the script alone
+regenerates coverage and swallows a test failure.
 
-The second reason is Qodana Cloud: it files every report under the branch it ran on, and pre-commit always
-runs on the feature branch, so a repo gated only at commit time never produces a `main`-tagged report for
-the baseline to compare against.
-
-Both hooks *block* on a missing prerequisite — the `qodana` CLI, the docker daemon, the
-`jetbrains/qodana-js` tag `qodana.yaml` names, `QODANA_TOKEN` — and print the fixing command rather than
-skipping. **The token is per project**: this repo has its own on qodana.cloud, separate from the nine
+**The token is per project**: this repo has its own on qodana.cloud, separate from the nine
 backend ones. A backend service's token would file these reports under that service's project.
 
 ## Node selection
 
-Ahead of its eight gates the pre-push hook selects node itself. It reads `engines.node` from `package.json`
+Ahead of the type check the pre-push hook selects node itself. It reads `engines.node` from `package.json`
 — never a hard-coded version — and sources nvm to switch if the current node does not satisfy it.
 
 This is necessary because Yarn 4 does not enforce `engines` (yarn classic's check was a hard failure, and
-nothing took over), so this selection is the only enforcement: on the wrong node every gate would run on
-the wrong runtime and fail, if it fails, under that gate's banner, which is not what had gone wrong. If nvm
+nothing took over), so this selection is the only local enforcement: on the wrong node the type check would run
+on the wrong runtime and fail, if it fails, under its own banner, which is not what had gone wrong. If nvm
 is absent or the version is not installed, the hook blocks with the `nvm install` line instead of letting
-the gates report nonsense. All fourteen sub-repos that carry hooks have the same block now; it started in `marketplace-common`'s
-*pre-commit*, which is where it was copied from.
+the check report nonsense. All fourteen TypeScript packages have the same block; it started in
+`marketplace-common`'s *pre-commit*, which is where it was copied from.
 
 ## Lint scope
 
@@ -79,14 +72,13 @@ carry that file byte for byte.
 
 ## Bypasses
 
-`SKIP_QODANA=1` (scan only — the other gates stay) · `git commit --no-verify` / `git push --no-verify` (the
-whole hook). Both are gate removals. See [`CLAUDE.md`](./CLAUDE.md) for when they may be used, which is: when the user
-says so, and not otherwise.
+`git commit --no-verify` / `git push --no-verify` (the whole hook; CI still gates). Both are gate removals.
+See [`CLAUDE.md`](./CLAUDE.md) for when they may be used, which is: when the user says so, and not otherwise.
 
-## Why the mutation gate is hook-only
+## Why the mutation gate is CI-only
 
-Running `yarn test:mutation` only from `pre-push` does not weaken anything: the threshold stays 100,
-`pre-push` still blocks, and no survivor is ever answered by lowering a number. What changes is **who
+Running `yarn test:mutation` only in CI does not weaken anything: the threshold stays 100,
+the CI `gates` check still blocks, and no survivor is ever answered by lowering a number. What changes is **who
 starts the run**. A full pass costs tens of minutes and holds the whole machine at 28 workers while it
 lasts, so an on-demand run is time taken from the person waiting for the work.
 
