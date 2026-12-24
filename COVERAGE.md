@@ -9,7 +9,7 @@ Two numbers, both 100, both blocking — plus a scan that re-checks the first on
 | Inspections, SAST, license audit, coverage | `./qodana.sh` | `qodana.yaml` (`failureConditions`) |
 | Dependency advisories, HIGH and CRITICAL | trivy, in `.github/workflows/gates.yml` | pinned `aquasec/trivy:0.70.0`, no config file |
 
-CI runs coverage and mutation on every pull request (`.github/workflows/gates.yml`, after `yarn typecheck`) and
+CI runs coverage and mutation on a `v*.*.*` release tag only (ADR-064) (`.github/workflows/gates.yml`, after `yarn typecheck`) and
 Qodana on a `v*` tag; no hook runs them. Nothing may be lowered — the fix for a red run is a test, or the
 deletion of the code that has no reason to exist.
 
