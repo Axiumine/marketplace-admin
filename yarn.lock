@@ -3089,6 +3089,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@urql/core@npm:^6.0.4":
+  version: 6.0.4
+  resolution: "@urql/core@npm:6.0.4"
+  dependencies:
+    "@0no-co/graphql.web": "npm:^1.0.13"
+    wonka: "npm:^6.3.2"
+  checksum: 10c0/b4c61bfb5dc7b74d3ab7d0261dc863be8de54cd3cd2b5175333c7aa90aef9a93bd1994bf1b077f19bb8fd1dd82f1b97aa2b4b307d119a5d7133f8ef8539ef113
+  languageName: node
+  linkType: hard
+
 "@urql/exchange-auth@npm:^3.0.0":
   version: 3.0.0
   resolution: "@urql/exchange-auth@npm:3.0.0"
@@ -5413,7 +5423,7 @@ __metadata:
     "@types/react-dom": "npm:^19.2.3"
     "@typescript-eslint/eslint-plugin": "npm:^8.77.0"
     "@typescript-eslint/parser": "npm:^8.77.0"
-    "@urql/core": "npm:^6.0.3"
+    "@urql/core": "npm:^6.0.4"
     "@urql/exchange-auth": "npm:^3.0.0"
     "@vitejs/plugin-react": "npm:^6.3.1"
     "@vitest/coverage-v8": "npm:^5.1.2"
