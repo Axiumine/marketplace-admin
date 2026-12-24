@@ -17,13 +17,11 @@ names the database and the resolvers use, so a rename is never local to this rep
 `formatDateTime` renders with is a market choice, not a name: changing it changes every date on screen and
 every snapshot that shows one.
 
-⚠️ **NEVER run the mutation gate by hand.** `yarn test:mutation` is **hook-only** — it runs when `pre-push`
-calls it and at no other time: not to check a change, not on one file, not to confirm a survivor is fixed.
+⚠️ **NEVER run the mutation gate by hand.** `yarn test:mutation` is **CI-only** — `.github/workflows/gates.yml`
+runs it and no git hook does: not to check a change, not on one file, not to confirm a survivor is fixed.
 Do not invoke `stryker` directly either; the threshold stays 100 regardless. To reproduce a survivor,
 apply the mutant by hand in the source and run `yarn test` instead — seconds, and it names the tests that
 should have failed. Why a hand-started full run is also usually wrong: [`REPO.md`](./REPO.md).
-⚠️ Since ADR-055 the script has a second caller, `.github/workflows/gates.yml`, which runs it on
-every pull request — two callers, both automated, and a hand is neither.
 
 ⚠️ **Don't trust `schema/*.graphql`.** The platform has no SDL; these four files are hand-written slices
 that a service's real resolver can silently disagree with — both still compile and pass codegen. Before
@@ -45,8 +43,9 @@ slice match it. `src/gql/` is generated — never edit it, run `yarn codegen`. F
 - **Two spaces, not tabs** (eslint `indent: ['error', 2]`; prettier `useTabs: false`, `tabWidth: 2`, `printWidth: 129`, no semicolons, single
   quotes). Full config and the flat-config `files`-glob trap: [`REPO.md`](./REPO.md).
 - **`osv-scanner.toml` ignores GHSA-vfj7-8cjw-p6xm (braces) until 2027-01-15, under ADR-057.** The entry expires on purpose: after
-  that date the Scorecard Vulnerabilities check and the floor gate fail again, and that failure is the review. Delete the entry when a
-  patched `braces` exists; renew it only with a new date and a new look at the ADR.
+  that date the Scorecard Vulnerabilities check and the `scorecard-floor` CI job fail again, and that failure is
+  the review. Delete the entry when a patched `braces` exists; renew it only with a new date and a new look at the
+  ADR.
 - **Never read, echo or commit a secret file.** `.env` is git-ignored and pre-commit refuses it; `env` (no
   dot) is the committed template. To inspect `.env`, print key names only: `grep -oE '^[A-Za-z_0-9]+' .env`.
 
@@ -67,8 +66,8 @@ deleted branch, never a lower number. Test helpers and quirks (GraphQL stubbing,
 
 ## Gates
 
-commit → secret guard, lint, typecheck, coverage, Qodana. push → same + semgrep (SAST) + trivy
-(dependency advisories) + mutation. All blocking. Why, and what to do when one is missing a prerequisite:
+commit → main-branch and secret guards, eslint + prettier on the staged files, `yarn typecheck`. push →
+`yarn typecheck`. CI (`gates.yml`) → semgrep, trivy, lint, types, coverage, mutation; Qodana on a `v*` tag. Why:
 [`REPO.md`](./REPO.md).
 
 ## Cross-repo

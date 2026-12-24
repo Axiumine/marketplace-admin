@@ -61,13 +61,10 @@ yarn test:mutation  # Stryker, gated at 100
 ./qodana.sh         # Qodana Ultimate scan: inspections, SAST, licenses, coverage
 ```
 
-`.githooks/pre-push` runs typecheck → coverage → mutation → Qodana, all blocking, and
-`.githooks/pre-commit` runs typecheck → coverage → Qodana on top of the secret guard. Qodana is in
-both on purpose: `git merge --no-ff` never fires `pre-commit`, so the merge commit is the one revision
-a commit-time scan never sees, and Qodana Cloud files each report under the branch it ran on — only
-the pre-push scan, standing on `main` after the merge, produces a report the "new problems" baseline
-can use. `SKIP_QODANA=1` skips the scan alone. The scan needs a `QODANA_TOKEN` from this repo's own
-qodana.cloud project. See [`COVERAGE.md`](./COVERAGE.md).
+`.githooks/pre-commit` runs eslint + prettier on the staged files and the typecheck on top of the main-branch
+and secret guards; `.githooks/pre-push` runs the typecheck. CI (`.github/workflows/gates.yml`) gates lint, types,
+coverage and mutation, with semgrep and trivy, and runs Qodana on a `v*` tag. A manual `./qodana.sh` needs a
+`QODANA_TOKEN` from this repo's own qodana.cloud project. See [`COVERAGE.md`](./COVERAGE.md).
 
 ## Endpoints
 
