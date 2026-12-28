@@ -58,13 +58,11 @@ yarn lint           # eslint --fix + prettier --write   (lint:check for CI)
 yarn test           # vitest run          (test:watch)
 yarn test:cov       # coverage, gated at 100 on all four metrics
 yarn test:mutation  # Stryker, gated at 100
-./qodana.sh         # Qodana Ultimate scan: inspections, SAST, licenses, coverage
 ```
 
 `.githooks/pre-commit` runs eslint + prettier on the staged files and the typecheck on top of the main-branch
 and secret guards; `.githooks/pre-push` runs the typecheck. CI (`.github/workflows/gates.yml`) gates lint, types,
-coverage and mutation, with semgrep and trivy, and runs Qodana on a `v*` tag. A manual `./qodana.sh` needs a
-`QODANA_TOKEN` from this repo's own qodana.cloud project. See [`COVERAGE.md`](./COVERAGE.md).
+coverage and mutation, with semgrep and trivy, and runs Qodana on a `v*` tag. The CI scan takes its `QODANA_TOKEN` from this repo's own qodana.cloud project. See [`COVERAGE.md`](./COVERAGE.md).
 
 ## Endpoints
 
