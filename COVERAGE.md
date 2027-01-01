@@ -6,7 +6,7 @@ Two numbers, both 100, both blocking — plus a scan that re-checks the first on
 |---|---|---|
 | Coverage — statements, branches, functions, lines | `yarn test:cov` | `vitest.config.ts`, `qodana.yaml` |
 | Mutation score | `yarn test:mutation` | `stryker.config.mjs` (`thresholds.break: 100`) |
-| Inspections, SAST, license audit, coverage | `./qodana.sh` | `qodana.yaml` (`failureConditions`) |
+| Inspections, SAST, license audit, coverage | the CI `qodana` job | `qodana.yaml` (`failureConditions`) |
 | Dependency advisories, HIGH and CRITICAL | trivy, in `.github/workflows/gates.yml` | pinned `aquasec/trivy:0.70.0`, no config file |
 
 CI runs coverage and mutation on a `v*.*.*` release tag only (ADR-064) (`.github/workflows/gates.yml`, after `yarn typecheck`) and
@@ -18,7 +18,7 @@ deletion of the code that has no reason to exist.
 | Local test run | `vitest.config.ts` → `test.coverage.thresholds` | `yarn test:cov` exits non-zero if any metric < 100% |
 | Coverage file audit | `scripts/coverage-audit.mjs`, `coverage-exempt.txt` | the same `yarn test:cov` exits non-zero if a source file `coverage.include` gates is absent from the report and unnamed |
 | Local mutation run | `stryker.config.mjs` → `thresholds.break` | `yarn test:mutation` exits non-zero if the score < 100 |
-| Qodana scan gate | `qodana.yaml` → `failureConditions.testCoverageThresholds` (`total`/`fresh` = 100) | the CI `qodana` job (on a `v*` tag), or a manual `./qodana.sh`, fails if coverage < 100% |
+| Qodana scan gate | `qodana.yaml` → `failureConditions.testCoverageThresholds` (`total`/`fresh` = 100) | the CI `qodana` job (on a `v*` tag) fails if coverage < 100% |
 | CI `gates` job | `.github/workflows/gates.yml` | fails if `yarn lint:check`, `yarn typecheck`, `yarn test:cov` **or** `yarn test:mutation` fails |
 | Git `pre-commit` / `pre-push` | `.githooks/` | type check (`pre-commit` also lints the staged files): no tests, coverage, mutation or Qodana |
 
@@ -39,12 +39,9 @@ green:** give the file a test, or name it with the reason it can never have one.
 
 Qodana runs once per release (2026-12-23): the `qodana` job of `.github/workflows/gates.yml`, on a `v*` tag, after
 `gates`, reading the `coverage/lcov.info` that job uploaded. It takes `QODANA_TOKEN` from Infisical (project
-`marketplace`, folder `/<repo name>`) with the job's OIDC token. No hook runs it. For a manual scan, put a
-`QODANA_TOKEN` in `.env` or export it, run `yarn test:cov`, then `SKIP_TESTS=1 ./qodana.sh`: the script alone
-regenerates coverage and swallows a test failure.
+`marketplace`, folder `/<repo name>`) with the job's OIDC token. No hook runs it and nothing runs it by hand (ADR-065).
 
-A manual scan needs a `QODANA_TOKEN` — this repo's own project on [qodana.cloud](https://qodana.cloud), in
-`.env` or exported; the CI job reads it from Infisical. A backend service's token is not interchangeable:
+The token belongs to this repo's own project on [qodana.cloud](https://qodana.cloud). A backend service's token is not interchangeable:
 reports would be filed under that project and corrupt its baseline.
 
 ## Why both
@@ -86,17 +83,6 @@ The same four paths are excluded from coverage and from mutation:
 | `src/vite-env.d.ts` | Ambient types. No runtime. |
 
 `qodana.yaml` excludes `src/gql` from inspection for the same reason.
-
-## Running the scan by hand
-
-```bash
-./qodana.sh                              # full: yarn test:cov, then the scan
-SKIP_TESTS=1 ./qodana.sh                 # reuse the existing coverage/lcov.info
-./qodana.sh --results-dir .qodana/results   # SARIF readable from the repo root
-```
-
-A manual `./qodana.sh` needs the `qodana` CLI in `PATH`, a reachable docker daemon, the `jetbrains/qodana-js`
-image the `image:` key in `qodana.yaml` names, and the token.
 
 ## Two determinism traps this suite already hit
 
